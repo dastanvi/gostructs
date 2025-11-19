@@ -9,8 +9,8 @@ import (
 )
 
 /*
-Wraps another error, adding an HTTP status code. Some errors returned by this
-package are wrapped with codes such as 400 and 500.
+Error wrapper that pairs an underlying error with an HTTP status code.
+Used by this package to annotate client (4xx) and server (5xx) issues.
 */
 type Err struct {
 	Status int   `json:"status"`
@@ -20,16 +20,16 @@ type Err struct {
 // Implement a hidden interface in "errors".
 func (self Err) Unwrap() error { return self.Cause }
 
-// Returns `.Status`. Implements a hidden interface supported by
-// `github.com/mitranim/rout`.
+// Returns `.Status`. Implements a common hidden interface used by some
+// HTTP routing/middleware libraries.
 func (self Err) HttpStatusCode() int { return self.Status }
 
 // Implement the `error` interface.
-func (self Err) Error() string { return bytesString(self.AppendTo(nil)) }
+func (self Err) Error() string { return string(self.AppendTo(nil)) }
 
 // Appends the error representation. Used internally by `.Error`.
 func (self Err) AppendTo(buf []byte) []byte {
-	buf = append(buf, `[rd] error`...)
+	buf = append(buf, `[gostructs] error`...)
 
 	if self.Status != 0 {
 		buf = append(buf, ` (HTTP status `...)

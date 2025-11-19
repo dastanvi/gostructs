@@ -1,18 +1,18 @@
 package rd
 
 /*
-What is this?
+Purpose
 
-	* Simple JSON parser for `rd.Set` / `rd.Json.Haser`.
-		* Collects top-level object keys.
-		* Discards all other data.
+	* Minimal JSON scanner for `rd.Set` / `rd.Json.Haser`.
+	  - Captures only top-level object keys.
+	  - Ignores all values and nested structure content.
 
-Why?
+Rationale
 
-	* Got baited by benchmarks.
-	* Seems to perform much better than "encoding/json":
-		* Around x3-4 faster in our benchmarks.
-		* Way fewer allocations. The resulting map is the only alloc.
+	* Tailored for a very narrow task; measurably faster than "encoding/json"
+	  when we only need the set of top-level keys.
+	  - ~3–4× in local benchmarks.
+	  - Almost zero allocations; only the result map is allocated.
 */
 
 import (

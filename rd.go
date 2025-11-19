@@ -13,12 +13,13 @@ const (
 	TypeForm  = `application/x-www-form-urlencoded`
 	TypeMulti = `multipart/form-data`
 
-	// Used by `(*http.Request).ParseMultipartForm`.
-	// 32 MiB, same as the default in the "net/http" package.
+	// Buffer size used by `(*http.Request).ParseMultipartForm`.
+	// Matches the default buffer size in the "net/http" package.
 	BufSize = 32 << 20
 )
 
-// Returned by `rd.Download`. Implemented by all decoder types in this package.
+// Aggregate interface returned by `rd.Download`. Implemented by all decoder
+// types in this package.
 type Dec interface {
 	Decoder
 	Haserer
@@ -26,33 +27,27 @@ type Dec interface {
 }
 
 /*
-Short for "decoder". Represents a stored request body and decodes that body into
-Go structures. The exact representation and the supported output depends on the
-request:
+Short for "decoder". Represents an immutable snapshot of request data and
+decodes it into Go values. Backing storage depends on content type:
 
-	* GET request          -> backed by `url.Values`, decodes into structs.
-	* Form-encoded request -> backed by `url.Values`, decodes into structs.
-	* Multipart request    -> backed by `url.Values`, decodes into structs.
-	* JSON request         -> backed by `[]byte`, decodes into anything.
+    * Query/form/multipart -> uses `url.Values` and decodes into structs.
+    * JSON                 -> stores raw bytes and decodes into any type.
 
-Once constructed, a decoder is considered immutable, concurrency-safe, and can
-decode into arbitrary outputs any amount of times. Also see `rd.Json` and
-`rd.Form` for type-specific semantics.
+Decoders are safe for reuse and concurrent reads. See `rd.Json` and `rd.Form`
+for details.
 */
 type Decoder interface{ Decode(interface{}) error }
 
 /*
-Represents an immutable string set, answering the question "is a particular key
-contained in this set". All decoders in this package implement either
-`rd.Haser` or `rd.Haserer`, answering the question "was the key present at the
-top level of the request".
+Represents an immutable string set used for membership checks ("does this key
+exist?"). All decoders implement either `rd.Haser` directly or via
+`rd.Haserer`, exposing top-level key presence information.
 */
 type Haser interface{ Has(string) bool }
 
 /*
-Converts to `rd.Haser`. Implemented by all decoder types in this package. For
-`rd.Form`, this is just a cast. For `rd.Json`, this involves reparsing the
-JSON to build a set of keys.
+Converts to `rd.Haser`. For `rd.Form` this is a free cast; for `rd.Json` it
+re-scans the JSON to construct the key set.
 */
 type Haserer interface{ Haser() Haser }
 
@@ -60,20 +55,17 @@ type Haserer interface{ Haser() Haser }
 type Setter interface{ Set() Set }
 
 /*
-Interface for types that decode from `[]string`. Useful for parsing lists from
-form-encoded sources such as URL queries and form bodies. Should be implemented
-by any non-slice type that wants to be parsed from a list. Slice types don't
-need this; this package handles them automatically, by parsing items
-individually.
+Optional hook for types parsed from `[]string`. Handy for interpreting list
+inputs from queries and form bodies. Non-slice types can implement this to
+accept list inputs; slices are handled automatically.
 */
 type SliceParser interface{ ParseSlice([]string) error }
 
 /*
-Missing part of the "encoding" package. Commonly implemented by various types
-across various libraries. If implemented, this is automatically used when
-decoding strings from URL queries and form bodies. This is NOT used when
-decoding from JSON; instead, types are expected to implement either
-`json.Unmarshaler` or `encoding.TextUnmarshaler`.
+Lightweight string parser analogous to the `encoding` package contracts. If a
+type implements this, it's honored by form/query decoding. JSON decoding does
+not use this; instead rely on `json.Unmarshaler` or
+`encoding.TextUnmarshaler`.
 */
 type Parser interface{ Parse(string) error }
 

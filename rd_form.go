@@ -48,14 +48,14 @@ Differences from "encoding/json":
 */
 type Form url.Values
 
-// Downloads the request body and populates the receiver based on the given
+// Downloads the request body and populates the receiver based on the provided
 // content type. Used by `(*rd.Form).Download`.
-func (self *Form) DownloadBody(req *http.Request, typ string) error {
+func (f *Form) DownloadBody(req *http.Request, typ string) error {
 	switch typ {
 	case TypeForm:
-		return self.DownloadForm(req)
+		return f.DownloadForm(req)
 	case TypeMulti:
-		return self.DownloadMultipart(req)
+		return f.DownloadMultipart(req)
 	default:
 		return errContentType(typ)
 	}
@@ -63,9 +63,9 @@ func (self *Form) DownloadBody(req *http.Request, typ string) error {
 
 // Assumes that the request has a URL-encoded body, downloads that body as a
 // side effect, and populates the receiver.
-func (self *Form) DownloadForm(req *http.Request) error {
+func (f *Form) DownloadForm(req *http.Request) error {
 	if req == nil {
-		self.Zero()
+		f.Zero()
 		return nil
 	}
 
@@ -77,7 +77,7 @@ func (self *Form) DownloadForm(req *http.Request) error {
 	// Note: `(*Request).ParseForm` populates two fields:
 	//   * `Request.Form`     -> from BOTH URL and body.
 	//   * `Request.PostForm` -> from ONLY body.
-	*self = Form(req.PostForm)
+	*f = Form(req.PostForm)
 	return nil
 }
 
@@ -86,8 +86,8 @@ Assumes that the request has a multipart body, downloads that body as a side
 effect, and populates the receiver. Uses the default buffer size of 32
 megabytes.
 */
-func (self *Form) DownloadMultipart(req *http.Request) error {
-	return self.DownloadMultipartWith(req, BufSize)
+func (f *Form) DownloadMultipart(req *http.Request) error {
+	return f.DownloadMultipartWith(req, BufSize)
 }
 
 /*
@@ -95,9 +95,9 @@ Assumes that the request has a multipart body, downloads that body as a side
 effect, and populates the receiver. Passes the provided buffer size to
 `(*http.Request).ParseMultipartForm`.
 */
-func (self *Form) DownloadMultipartWith(req *http.Request, maxMem int64) error {
+func (f *Form) DownloadMultipartWith(req *http.Request, maxMem int64) error {
 	if req == nil {
-		self.Zero()
+		f.Zero()
 		return nil
 	}
 
@@ -110,55 +110,55 @@ func (self *Form) DownloadMultipartWith(req *http.Request, maxMem int64) error {
 	}
 
 	if req.MultipartForm == nil {
-		self.Zero()
+		f.Zero()
 	} else {
-		*self = Form(req.MultipartForm.Value)
+		*f = Form(req.MultipartForm.Value)
 	}
 	return nil
 }
 
 // Deletes all key-values from the receiver.
-func (self *Form) Zero() {
-	if self == nil {
+func (f *Form) Zero() {
+	if f == nil {
 		return
 	}
-	for key := range *self {
-		delete(*self, key)
+	for key := range *f {
+		delete(*f, key)
 	}
 }
 
 // Implements `rd.Parser` via `url.ParseQuery`.
-func (self *Form) Parse(src string) error {
+func (f *Form) Parse(src string) error {
 	val, err := url.ParseQuery(src)
 	if err != nil {
 		return err
 	}
-	*self = Form(val)
+	*f = Form(val)
 	return nil
 }
 
 // Implements `encoding.TextUnmarshaler`.
-func (self *Form) UnmarshalText(src []byte) error {
-	return self.Parse(string(src))
+func (f *Form) UnmarshalText(src []byte) error {
+	return f.Parse(string(src))
 }
 
 // Implement `rd.Haser`. Returns true if the key is present in the query map,
 // regardless of its value.
-func (self Form) Has(key string) bool {
-	_, ok := self[key]
+func (f Form) Has(key string) bool {
+	_, ok := f[key]
 	return ok
 }
 
-// Implement `rd.Haserer` by returning self..
-func (self Form) Haser() Haser { return self }
+// Implement `rd.Haserer` by returning self.
+func (f Form) Haser() Haser { return f }
 
 /*
 Implement `rd.Setter` by creating an `rd.Set` composed of the keys present in
 the form decoder.
 */
-func (self Form) Set() Set {
-	out := make(Set, len(self))
-	for key := range self {
+func (f Form) Set() Set {
+	out := make(Set, len(f))
+	for key := range f {
 		out.Add(key)
 	}
 	return out
@@ -168,8 +168,8 @@ func (self Form) Set() Set {
 Implement `rd.Decoder`, decoding into a struct. See `rd.Form` for the decoding
 semantics.
 */
-func (self Form) Decode(outVal interface{}) (err error) {
-	if !(len(self) > 0) {
+func (f Form) Decode(outVal interface{}) (err error) {
+	if !(len(f) > 0) {
 		return nil
 	}
 
@@ -181,7 +181,7 @@ func (self Form) Decode(outVal interface{}) (err error) {
 	}
 
 	for _, field := range loadJsonFields(out.Type()) {
-		err := self.decodeField(out, field)
+		err := f.decodeField(out, field)
 		if err != nil {
 			return err
 		}
@@ -189,13 +189,13 @@ func (self Form) Decode(outVal interface{}) (err error) {
 	return nil
 }
 
-func (self Form) decodeField(root r.Value, field jsonField) error {
-	input, ok := self[field.Name]
+func (f Form) decodeField(root r.Value, field jsonField) error {
+	input, ok := f[field.Name]
 	if !ok {
 		return nil
 	}
 
-	if isSliceEmpty(input) {
+	if sliceEmpty(input) {
 		zeroAt(root, field.Path)
 		return nil
 	}

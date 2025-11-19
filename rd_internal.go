@@ -147,9 +147,9 @@ func jsonName(field r.StructField) string {
 	return tagIdent(field.Tag.Get(`json`))
 }
 
-func resliceInts(val *[]int, length int) { *val = (*val)[:length] }
+func shrinkInts(val *[]int, length int) { *val = (*val)[:length] }
 
-func copyInts(src []int) []int {
+func cloneInts(src []int) []int {
 	if src == nil {
 		return nil
 	}
@@ -165,7 +165,7 @@ type jsonField struct {
 	Path []int
 }
 
-var jsonFieldCache sync.Map
+var jsonFieldCacheMap sync.Map
 
 // Susceptible to "thundering herd" but much better than no caching.
 func loadJsonFields(typ r.Type) []jsonField {
@@ -173,13 +173,13 @@ func loadJsonFields(typ r.Type) []jsonField {
 		return nil
 	}
 
-	val, ok := jsonFieldCache.Load(typ)
+	val, ok := jsonFieldCacheMap.Load(typ)
 	if ok {
 		return val.([]jsonField)
 	}
 
 	out := jsonFields(typ)
-	jsonFieldCache.Store(typ, out)
+	jsonFieldCacheMap.Store(typ, out)
 	return out
 }
 
@@ -192,7 +192,7 @@ func jsonFields(typ r.Type) (out []jsonField) {
 }
 
 func appendJsonFields(buf *[]jsonField, path *[]int, typ r.Type, index int) {
-	defer resliceInts(path, len(*path))
+	defer shrinkInts(path, len(*path))
 	*path = append(*path, index)
 
 	field := typ.Field(index)
@@ -202,7 +202,7 @@ func appendJsonFields(buf *[]jsonField, path *[]int, typ r.Type, index int) {
 
 	name := jsonName(field)
 	if name != `` {
-		*buf = append(*buf, jsonField{name, copyInts(*path)})
+		*buf = append(*buf, jsonField{name, cloneInts(*path)})
 		return
 	}
 
@@ -216,10 +216,10 @@ func appendJsonFields(buf *[]jsonField, path *[]int, typ r.Type, index int) {
 	}
 }
 
-func isSliceEmpty(val []string) bool {
+func sliceEmpty(val []string) bool {
 	return !(len(val) > 0) || (len(val) == 1 && val[0] == ``)
 }
 
-func typeBits(typ r.Type) int {
+func bitSizeOf(typ r.Type) int {
 	return int(typ.Size() * 8)
 }

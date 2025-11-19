@@ -8,14 +8,15 @@ import (
 )
 
 /*
-Missing feature of the standard library: parse arbitrary strings into arbitrary
-Go values. Used internally by `rd.Form.Decode`. Exported for enterprising
-users. Adapted from "github.com/mitranim/untext". The output must be a settable
-non-pointer. Its original value is ignored/overwritten. If the output
-implements `rd.SliceParser`, the corresponding method is invoked automatically.
-Otherwise it must be a slice of some concrete type, where each element is
-parsed via `rd.Parse`. Unlike "encoding/json", this doesn't support parsing
-into dynamically-typed `interface{}` values.
+Tiny text-to-value parser: converts lists of strings into typed Go values.
+Used by `rd.Form.Decode` and exposed for convenience. Adapted from
+"github.com/mitranim/untext".
+
+Rules:
+  * `out` must be a settable non-pointer.
+  * If `out` implements `rd.SliceParser`, that path is taken first.
+  * Otherwise `out` must be a slice whose elements are parsed via `rd.Parse`.
+  * Parsing into `interface{}` is intentionally unsupported.
 */
 func ParseSlice(inputs []string, out r.Value) error {
 	impl, _ := out.Addr().Interface().(SliceParser)
@@ -46,14 +47,12 @@ func parseSlice(inputs []string, out r.Value) error {
 }
 
 /*
-Missing feature of the standard library: parse arbitrary text into arbitrary Go
-value. Used internally by `rd.Form.Decode`. Exported for enterprising users.
-Adapted from "github.com/mitranim/untext". The output must be a settable
-non-pointer. Its original value is ignored/overwritten. If the output
-implements `rd.Parser` or `encoding.TextUnmarshaler`, the corresponding method
-is invoked automatically. Otherwise the output must be a "well-known" Go type:
-number, bool, string, or byte slice. Unlike "encoding/json", this doesn't
-support parsing into dynamically-typed `interface{}` values.
+Parse converts a single string into a concrete Go value.
+Priority of mechanisms:
+  1) rd.Parser
+  2) encoding.TextUnmarshaler
+  3) Built-in kinds: numbers, bool, string, []byte
+Parsing into `interface{}` is not supported by design.
 */
 func Parse(input string, out r.Value) error {
 	ptr := out.Addr().Interface()
@@ -73,17 +72,17 @@ func Parse(input string, out r.Value) error {
 
 	switch kind {
 	case r.Int8, r.Int16, r.Int32, r.Int64, r.Int:
-		val, err := strconv.ParseInt(input, 10, typeBits(typ))
+		val, err := strconv.ParseInt(input, 10, bitSizeOf(typ))
 		out.SetInt(val)
 		return errParse(err, input, typ)
 
 	case r.Uint8, r.Uint16, r.Uint32, r.Uint64, r.Uint:
-		val, err := strconv.ParseUint(input, 10, typeBits(typ))
+		val, err := strconv.ParseUint(input, 10, bitSizeOf(typ))
 		out.SetUint(val)
 		return errParse(err, input, typ)
 
 	case r.Float32, r.Float64:
-		val, err := strconv.ParseFloat(input, typeBits(typ))
+		val, err := strconv.ParseFloat(input, bitSizeOf(typ))
 		out.SetFloat(val)
 		return errParse(err, input, typ)
 
