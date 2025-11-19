@@ -108,7 +108,7 @@ Added `SliceParser` for parsing non-slices from lists.
 
 ### v0.1.4
 
-Changed the license to Unlicense.
+Switched the license to MIT in this fork.
 
 ### v0.1.3
 
