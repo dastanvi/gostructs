@@ -1,0 +1,7 @@
+/*
+!/.*ignore
+!/*.go
+!/go.mod
+!/readme.md
+!/makefile
+!/LICENSE
